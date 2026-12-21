@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Papyrus • Review suggested points</title>
+<style>
+*{box-sizing:border-box}body{background:#101d27;color:#e9f3f5;margin:auto;padding:32px 5vw 18px;max-width:1250px;font:16px/1.55 system-ui,sans-serif}h1{font-size:clamp(23px,3vw,34px);font-weight:600;margin:8px 0}p{color:#b0c8d3;margin:8px 0 14px}b{color:#77e5d5}header,nav,.tools,.actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between;letter-spacing:1.3px;font-size:13px;text-transform:uppercase}.panels{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:14px 0}figure{margin:0}canvas{width:100%;border-radius:6px;display:block;cursor:crosshair;touch-action:none}figcaption,footer{color:#adc3cd;font-size:13px;margin-top:4px}button{border:1px solid #49606e;background:#1c3342;padding:10px 15px;color:inherit;font:inherit;border-radius:8px;cursor:pointer}button:hover,button:focus-visible{border-color:white}button[aria-current=true]{outline:2px solid #6ddacc}button.done,#accept{background:#76dfce;color:#10242c}button:disabled{opacity:.45;cursor:default}output{color:#ffbd65;font-weight:700;min-width:6em}input{accent-color:#76dfce;flex:1;min-width:120px}.actions{margin-top:18px}#save{margin-left:auto}code{font-size:14px;color:#c4d9e8}#status{min-height:26px;color:#ffcb83}footer{border-top:1px solid #304650;padding-top:14px}nav{margin:19px 0}nav button{padding:6px 15px}@media(max-width:620px){.panels{grid-template-columns:1fr}.tools{gap:4px}body{padding:14px}#save{margin-left:0}}
+</style>
+<header><b>Papyrus Profile Transport</b><span id="progress"></span></header>
+<h1>Review the CT at each suggested point</h1>
+<p>Both slices cross the same mesh vertex. Follow the intended layer through the center of each view. Click its height or adjust the slider. Confirm only if the two views agree. Skip ambiguous locations.</p>
+<nav aria-label="Suggested vertices" id="points"></nav>
+<code id="location"></code>
+<div class="panels">
+<figure><canvas width="772" height="484" aria-label="First CT plane"></canvas><figcaption>Plane A · Cyan marks the draft. Orange marks the proposed point.</figcaption></figure>
+<figure><canvas width="772" height="484" aria-label="Second perpendicular CT plane"></canvas><figcaption>Plane B · Both views span 48 × 30 voxels. Positive offsets point down.</figcaption></figure>
+</div>
+<div class="tools"><label for="offset">Normal offset</label><input type="range" id="offset" min="-15" max="15" step="1" value="0"><output id="value" for="offset"></output><button id="reset">Reset</button></div>
+<div class="actions"><button id="accept">Confirm point</button><button id="skip">Skip point</button><button id="save" disabled>Export measured CSV</button></div>
+<p id="status" aria-live="polite"></p>
+<footer>Local session • Export before closing. Only confirmed positions are used. A point on the wrong winding can degrade the entire patch. Review the corrected mesh in XY.<br>CT © Vesuvius Challenge, Angelotti et al. • Mesh by nestorvfx • CC BY-NC 4.0 • Cropped, resampled oblique views</footer>
+<script>
+/*LOGIC*/
+const data=/*POINTS*/[], $=id=>document.getElementById(id), canvases=Array.from(document.querySelectorAll('canvas'));
+let index=0,started=Date.now(), elapsed=data.map(()=>0), confirmed=data.map(()=>null),draft=data.map(()=>0), skipped=data.map(()=>false);
+const images=data.map(x=>x.imgs.map(src=>{let a=new Image();a.onload=()=>draw();a.src=src;return a}));
+function record(){const now=Date.now();if(!document.hidden)elapsed[index]+=now-started;started=now}
+document.addEventListener("visibilitychange",()=>{started=Date.now()});
+function draw(){
+ const item=data[index],d=draft[index],count=confirmed.filter(x=>x!==null).length;
+ $('progress').textContent=count+' of '+data.length+' confirmed';
+ $('offset').value=d;$('value').textContent=(d>0?'+':'')+d+' voxels';
+ $('location').textContent='Row '+item.i+'   /   Column '+item.j+'   /   XYZ   '+item.p.map((x,k)=>(x+d*item.n[k]).toFixed(2)).join('   ');
+ $('save').disabled=!count;
+ $('status').textContent=(Math.abs(d)>=6?'Check the winding carefully at this offset.  ':'')+(confirmed[index]!==null?'Confirmed.':skipped[index]?'Skipped.':'Awaiting review.');
+ Array.from($('points').children).forEach((b,i)=>{b.className=confirmed[i]!==null?'done':'';b.setAttribute('aria-current',String(i===index));b.textContent=(i+1)+(confirmed[i]!==null?' ✓':skipped[i]?' –':'')});
+ canvases.forEach((c,k)=>{let g=c.getContext('2d'),img=images[index][k];g.clearRect(0,0,c.width,c.height);if(!img.complete||!img.naturalWidth)return;g.drawImage(img,0,0,c.width,c.height);
+ const y=242+d*16;g.lineWidth=2;g.strokeStyle='#72f7e7';g.setLineDash([9,7]);g.beginPath();g.moveTo(386,0);g.lineTo(386,484);g.moveTo(0,242);g.lineTo(772,242);g.stroke();
+ g.setLineDash([]);g.lineWidth=4;g.strokeStyle='#ffac41';g.beginPath();g.arc(386,y,10,0,2*Math.PI);g.stroke();g.beginPath();g.moveTo(341,y);g.lineTo(373,y);g.moveTo(399,y);g.lineTo(431,y);g.stroke()});
+}
+function go(i){record();index=i;draw()}
+function change(n){draft[index]=Math.max(-15,Math.min(15,Math.round(n)));confirmed[index]=null;skipped[index]=false;draw()}
+function next(){for(let t=1;t<data.length;t++){let i=(index+t)%data.length;if(confirmed[i]===null&&!skipped[i]){go(i);return}}record();draw()}
+data.forEach((_,i)=>{const b=document.createElement('button');b.onclick=()=>go(i);$('points').appendChild(b)});
+canvases.forEach(c=>c.onclick=e=>change(offsetAt(e.clientY-c.getBoundingClientRect().top,c.getBoundingClientRect().height)));
+$('offset').oninput=e=>change(+e.target.value);$('reset').onclick=()=>change(0);
+$('accept').onclick=()=>{confirmed[index]=draft[index];skipped[index]=false;next()};
+$('skip').onclick=()=>{confirmed[index]=null;skipped[index]=true;next()};
+function csv(){return reviewCSV(data,confirmed,elapsed,skipped)}
+$('save').onclick=()=>{record();const a=document.createElement('a');a.download='measured.csv';a.href=URL.createObjectURL(new Blob([csv()],{type:'text/csv'}));document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),3000)};
+draw();
+</script></html>

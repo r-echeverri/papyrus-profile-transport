@@ -1,0 +1,10 @@
+const {reviewCSV,offsetAt}=require('./review_logic.js');
+const assert=require('node:assert/strict');
+for(const d of [-15,-8,0,6,15])assert.equal(offsetAt(242+16*d,484),d);
+const points=[0,1,2,3].map(i=>({i,j:4,p:[10,20,30],n:[0,0,1]}));
+const lines=reviewCSV(points,[0,-3,null,null],[10,40,1,0],[false,false,true,false]).trim().split('\n');
+assert.equal(lines[1],'1,0,4,10,20,30,10.000000,20.000000,30.000000,0,10,confirmed');
+assert.equal(lines[2],'2,1,4,10,20,30,10.000000,20.000000,27.000000,-3,40,confirmed');
+assert.equal(lines[3],'3,2,4,10,20,30,,,,,1,skipped');
+assert.equal(lines[4],'4,3,4,10,20,30,,,,,0,unreviewed');
+console.log('Offset mapping and CSV states passed');
